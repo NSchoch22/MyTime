@@ -222,7 +222,7 @@ export default function TodoApp({ user, onLogout }) {
 
       <main className="main">
         {!activeList ? (
-          <p className="empty">Create a list to get started.</p>
+          <p className="empty">Name a list in the sidebar to start your first one.</p>
         ) : (
           <>
             <div className="main-header">
@@ -234,12 +234,20 @@ export default function TodoApp({ user, onLogout }) {
                 <button onClick={resetList} disabled={doneCount === 0}>
                   Reset list
                 </button>
-                <button onClick={deleteList}>Delete list</button>
+                <button onClick={deleteList} className="danger">Delete list</button>
               </div>
             </div>
             <p className="progress">
               {doneCount} of {tasks.length} done
             </p>
+            <div className="progress-bar" aria-hidden="true">
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${tasks.length ? (doneCount / tasks.length) * 100 : 0}%`,
+                }}
+              />
+            </div>
 
             <div className="filters">
               {[
@@ -348,6 +356,9 @@ export default function TodoApp({ user, onLogout }) {
               ))}
               {tasks.length > 0 && visibleTasks.length === 0 && (
                 <p className="empty">No {filter} tasks.</p>
+              )}
+              {tasks.length === 0 && (
+                <p className="empty">Nothing here yet. Add your first task above.</p>
               )}
             </ul>
           </>
