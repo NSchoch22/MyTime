@@ -18,6 +18,7 @@ A simple project-management-style to-do list. Create lists, add tasks, check the
 - Each account sees only its lists and tasks
 - Group lists into categories (folders) that collapse and expand
 - Move a list between categories, or out of one
+- Calendar view of due dates, colored by category
 - **Clear completed** removes checked tasks
 - **Reset list** unchecks everything so the list can be reused
 - **Delete list** deletes the entire list and its contents
@@ -137,7 +138,7 @@ Routes under `/api/auth` are public. Every other route requires a logged-in sess
 | POST | `/api/auth/login` | Log in |
 | POST | `/api/auth/logout` | Log out |
 | GET | `/api/auth/me` | Get the current user |
-
+| GET | `/api/tasks/due?from=&to=` | Get tasks due in a date range, with their list and category |
 
 ## Notes
 
