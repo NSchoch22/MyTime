@@ -20,6 +20,15 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const cleanPriority = (p) =>
   [0, 1, 2, 3].includes(Number(p)) ? Number(p) : 0;
 
+// Returns a category id this user owns, null for "no category",
+// or undefined if the id is invalid (so the route can reject it)
+function ownedCategoryId(userId, raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const cat = db
+    .prepare('SELECT id FROM categories WHERE id = ? AND user_id = ?')
+    .get(raw, userId);
+  return cat ? cat.id : undefined;
+}
 // ---------- Lists ----------
 
 app.get('/api/lists', (req, res) => {
@@ -31,10 +40,32 @@ app.get('/api/lists', (req, res) => {
 app.post('/api/lists', (req, res) => {
   const name = String(req.body.name || '').trim();
   if (!name) return res.sendStatus(400);
+
+  const categoryId = ownedCategoryId(req.user.id, req.body.category_id);
+  if (categoryId === undefined) return res.sendStatus(400);
+
   const info = db
-    .prepare('INSERT INTO lists (user_id, name) VALUES (?, ?)')
-    .run(req.user.id, name);
-  res.status(201).json({ id: Number(info.lastInsertRowid), name });
+    .prepare('INSERT INTO lists (user_id, name, category_id) VALUES (?, ?, ?)')
+    .run(req.user.id, name, categoryId);
+  res
+    .status(201)
+    .json({ id: Number(info.lastInsertRowid), name, category_id: categoryId });
+});
+
+app.patch('/api/lists/:id', (req, res) => {
+  const list = db
+    .prepare('SELECT id FROM lists WHERE id = ? AND user_id = ?')
+    .get(req.params.id, req.user.id);
+  if (!list) return res.sendStatus(404);
+
+  if (req.body.category_id !== undefined) {
+    const categoryId = ownedCategoryId(req.user.id, req.body.category_id);
+    if (categoryId === undefined) return res.sendStatus(400);
+    db.prepare('UPDATE lists SET category_id = ? WHERE id = ?')
+      .run(categoryId, list.id);
+  }
+
+  res.sendStatus(204);
 });
 
 app.delete('/api/lists/:id', (req, res) => {
@@ -61,6 +92,39 @@ app.delete('/api/lists/:id/completed', (req, res) => {
     WHERE list_id = ? AND is_done = 1
       AND list_id IN (SELECT id FROM lists WHERE user_id = ?)
   `).run(req.params.id, req.user.id);
+  res.sendStatus(204);
+});
+
+// ---------- Categories ----------
+
+app.get('/api/categories', (req, res) => {
+  res.json(
+    db
+      .prepare(
+        'SELECT * FROM categories WHERE user_id = ? ORDER BY name COLLATE NOCASE'
+      )
+      .all(req.user.id)
+  );
+});
+
+app.post('/api/categories', (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.sendStatus(400);
+  const info = db
+    .prepare('INSERT INTO categories (user_id, name) VALUES (?, ?)')
+    .run(req.user.id, name);
+  res.status(201).json({ id: Number(info.lastInsertRowid), name });
+});
+
+app.delete('/api/categories/:id', (req, res) => {
+  const cat = db
+    .prepare('SELECT id FROM categories WHERE id = ? AND user_id = ?')
+    .get(req.params.id, req.user.id);
+  if (!cat) return res.sendStatus(404);
+  // Lists inside are kept: they move back to "no category"
+  db.prepare('UPDATE lists SET category_id = NULL WHERE category_id = ?')
+    .run(cat.id);
+  db.prepare('DELETE FROM categories WHERE id = ?').run(cat.id);
   res.sendStatus(204);
 });
 

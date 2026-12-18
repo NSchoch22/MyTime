@@ -28,11 +28,16 @@ export default function TodoApp({ user, onLogout }) {
   const [newTaskDue, setNewTaskDue] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState(0);
   const [sortBy, setSortBy] = useState('added');
+  const [categories, setCategories] = useState([]);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newListCategory, setNewListCategory] = useState('');
+  const [collapsed, setCollapsed] = useState({});
   const cancelledRef = useRef(false);
 
   // Load all lists when the page first opens
   useEffect(() => {
     loadLists();
+    loadCategories();
   }, []);
 
   // Load tasks whenever the selected list changes
@@ -53,17 +58,55 @@ export default function TodoApp({ user, onLogout }) {
     setTasks(await res.json());
   }
 
-  async function addList(e) {
+  async function loadCategories() {
+    const res = await apiFetch(`${API}/categories`);
+    setCategories(await res.json());
+  }
+
+  async function addCategory(e) {
     e.preventDefault();
-    const name = newListName.trim();
+    const name = newCategoryName.trim();
     if (!name) return;
-    const res = await apiFetch(`${API}/lists`, {
+    await apiFetch(`${API}/categories`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name }),
     });
+    setNewCategoryName('');
+    loadCategories();
+  }
+
+  async function deleteCategory(cat) {
+    const ok = window.confirm(
+      `Delete the category "${cat.name}"? Its lists will move to uncategorized.`
+    );
+    if (!ok) return;
+    await apiFetch(`${API}/categories/${cat.id}`, { method: 'DELETE' });
+    await Promise.all([loadCategories(), loadLists()]);
+  }
+
+  async function moveList(value) {
+    await apiFetch(`${API}/lists/${activeListId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ category_id: value ? Number(value) : null }),
+    });
+    loadLists();
+  }
+
+  async function addList(e) {
+    e.preventDefault();
+    const name = newListName.trim();
+    if (!name) return;
+    const category_id = newListCategory ? Number(newListCategory) : null;
+    const res = await apiFetch(`${API}/lists`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, category_id }),
+    });
     const created = await res.json();
     setNewListName('');
+    if (category_id) setCollapsed((c) => ({ ...c, [category_id]: false }));
     await loadLists();
     setActiveListId(created.id);
   }
@@ -190,30 +233,94 @@ export default function TodoApp({ user, onLogout }) {
   const isOverdue = (task) =>
     task.due_date && task.due_date < today && !task.is_done;
 
+  const uncategorized = lists.filter((l) => !l.category_id);
+
+  const renderListButton = (list) => (
+    <li key={list.id}>
+      <button
+        className={list.id === activeListId ? 'list-btn active' : 'list-btn'}
+        onClick={() => setActiveListId(list.id)}
+      >
+        {list.name}
+      </button>
+    </li>
+  );
+
   return (
     <div className="app">
       <aside className="sidebar">
         <h2>My Lists</h2>
-        <ul>
-          {lists.map((list) => (
-            <li key={list.id}>
-              <button
-                className={list.id === activeListId ? 'list-btn active' : 'list-btn'}
-                onClick={() => setActiveListId(list.id)}
-              >
-                {list.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <form onSubmit={addList} className="inline-form">
+
+        {categories.length > 0 && uncategorized.length > 0 && (
+          <p className="group-label">Uncategorized</p>
+        )}
+        <ul>{uncategorized.map(renderListButton)}</ul>
+
+        {categories.map((cat) => {
+          const catLists = lists.filter((l) => l.category_id === cat.id);
+          const isCollapsed = !!collapsed[cat.id];
+          return (
+            <section key={cat.id} className="category">
+              <div className="category-head">
+                <button
+                  className="category-toggle"
+                  onClick={() =>
+                    setCollapsed({ ...collapsed, [cat.id]: !isCollapsed })
+                  }
+                  aria-expanded={!isCollapsed}
+                >
+                  <span>{isCollapsed ? '▸' : '▾'}</span>
+                  {cat.name}
+                  <span className="count">{catLists.length}</span>
+                </button>
+                <button
+                  className="category-delete"
+                  onClick={() => deleteCategory(cat)}
+                  aria-label={`Delete category ${cat.name}`}
+                >
+                  ✕
+                </button>
+              </div>
+              {!isCollapsed &&
+                (catLists.length > 0 ? (
+                  <ul>{catLists.map(renderListButton)}</ul>
+                ) : (
+                  <p className="category-empty">No lists yet.</p>
+                ))}
+            </section>
+          );
+        })}
+
+        <form onSubmit={addList} className="inline-form stacked">
           <input
             value={newListName}
             onChange={(e) => setNewListName(e.target.value)}
             placeholder="New list name"
           />
+          <select
+            value={newListCategory}
+            onChange={(e) => setNewListCategory(e.target.value)}
+            aria-label="Category for the new list"
+          >
+            <option value="">No category</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <button type="submit">Add list</button>
+        </form>
+
+        <form onSubmit={addCategory} className="inline-form">
+          <input
+            value={newCategoryName}
+            onChange={(e) => setNewCategoryName(e.target.value)}
+            placeholder="New category"
+          />
           <button type="submit">Add</button>
         </form>
+
         <div className="account">
           <div>{user.email}</div>
           <button onClick={onLogout}>Log out</button>
@@ -228,6 +335,19 @@ export default function TodoApp({ user, onLogout }) {
             <div className="main-header">
               <h1>{activeList.name}</h1>
               <div className="header-actions">
+                <select
+                  className="category-select"
+                  value={activeList.category_id || ''}
+                  onChange={(e) => moveList(e.target.value)}
+                  aria-label="Category"
+                >
+                  <option value="">No category</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
                 <button onClick={clearCompleted} disabled={doneCount === 0}>
                   Clear completed
                 </button>

@@ -48,4 +48,21 @@ db.exec(`
   );
 `);
 
+// Categories: folders that group lists
+db.exec(`
+  CREATE TABLE IF NOT EXISTS categories (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    name TEXT NOT NULL
+  );
+`);
+
+// Lists can optionally belong to a category
+const listColumns = db.prepare('PRAGMA table_info(lists)').all();
+if (!listColumns.some((c) => c.name === 'category_id')) {
+  db.exec(
+    'ALTER TABLE lists ADD COLUMN category_id INTEGER REFERENCES categories(id)'
+  );
+}
+
 module.exports = db;
