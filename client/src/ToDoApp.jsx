@@ -32,6 +32,9 @@ export default function TodoApp({ user, onLogout }) {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newListCategory, setNewListCategory] = useState('');
   const [collapsed, setCollapsed] = useState({});
+  const [editingCategoryId, setEditingCategoryId] = useState(null);
+  const [editCategoryName, setEditCategoryName] = useState('');
+  const categoryCancelledRef = useRef(false);
   const cancelledRef = useRef(false);
 
   // Load all lists when the page first opens
@@ -83,6 +86,34 @@ export default function TodoApp({ user, onLogout }) {
     if (!ok) return;
     await apiFetch(`${API}/categories/${cat.id}`, { method: 'DELETE' });
     await Promise.all([loadCategories(), loadLists()]);
+  }
+
+  function startCategoryEdit(cat) {
+    categoryCancelledRef.current = false;
+    setEditingCategoryId(cat.id);
+    setEditCategoryName(cat.name);
+  }
+
+  function cancelCategoryEdit() {
+    categoryCancelledRef.current = true;
+    setEditingCategoryId(null);
+  }
+
+  async function saveCategoryEdit() {
+    if (categoryCancelledRef.current) {
+      categoryCancelledRef.current = false;
+      return;
+    }
+    const id = editingCategoryId;
+    const name = editCategoryName.trim();
+    setEditingCategoryId(null);
+    if (!id || !name) return;
+    await apiFetch(`${API}/categories/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    loadCategories();
   }
 
   async function moveList(value) {
@@ -262,24 +293,47 @@ export default function TodoApp({ user, onLogout }) {
           return (
             <section key={cat.id} className="category">
               <div className="category-head">
-                <button
-                  className="category-toggle"
-                  onClick={() =>
-                    setCollapsed({ ...collapsed, [cat.id]: !isCollapsed })
-                  }
-                  aria-expanded={!isCollapsed}
-                >
-                  <span>{isCollapsed ? '▸' : '▾'}</span>
-                  {cat.name}
-                  <span className="count">{catLists.length}</span>
-                </button>
-                <button
-                  className="category-delete"
-                  onClick={() => deleteCategory(cat)}
-                  aria-label={`Delete category ${cat.name}`}
-                >
-                  ✕
-                </button>
+                {editingCategoryId === cat.id ? (
+                  <input
+                    className="category-edit"
+                    autoFocus
+                    value={editCategoryName}
+                    onChange={(e) => setEditCategoryName(e.target.value)}
+                    onBlur={saveCategoryEdit}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') saveCategoryEdit();
+                      if (e.key === 'Escape') cancelCategoryEdit();
+                    }}
+                  />
+                ) : (
+                  <>
+                    <button
+                      className="category-toggle"
+                      onClick={() =>
+                        setCollapsed({ ...collapsed, [cat.id]: !isCollapsed })
+                      }
+                      aria-expanded={!isCollapsed}
+                    >
+                      <span>{isCollapsed ? '▸' : '▾'}</span>
+                      <span onDoubleClick={() => startCategoryEdit(cat)}>{cat.name}</span>
+                      <span className="count">{catLists.length}</span>
+                    </button>
+                    <button
+                      className="category-action"
+                      onClick={() => startCategoryEdit(cat)}
+                      aria-label={`Rename category ${cat.name}`}
+                    >
+                      ✎
+                    </button>
+                    <button
+                      className="category-delete"
+                      onClick={() => deleteCategory(cat)}
+                      aria-label={`Delete category ${cat.name}`}
+                    >
+                      ✕
+                    </button>
+                  </>
+                )}
               </div>
               {!isCollapsed &&
                 (catLists.length > 0 ? (

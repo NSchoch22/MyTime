@@ -666,3 +666,45 @@ body {
 .category-select {
   padding: 6px 8px;
 }
+
+.category-action {
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.category-head:hover .category-action,
+.category-action:focus-visible {
+  opacity: 0.7;
+}
+
+@media (hover: none) {
+  .category-action {
+    opacity: 0.7;
+  }
+}
+
+.sidebar .category-edit {
+  flex: 1;
+  width: 100%;
+  margin: 2px 0;
+  padding: 6px 8px;
+  background: var(--ink-soft, #2a3358);
+  border: 1px solid #8fe3d3;
+  color: #fff;
+}
+
+/* Keep the sidebar dropdown readable on the dark background */
+.sidebar .inline-form select {
+  background: var(--ink-soft, #2a3358);
+  border-color: #3a4570;
+  color: #fff;
+}
+
+.sidebar select option {
+  background: #fff;
+  color: #1b2340;
+}

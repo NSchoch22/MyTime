@@ -128,6 +128,16 @@ app.delete('/api/categories/:id', (req, res) => {
   res.sendStatus(204);
 });
 
+app.patch('/api/categories/:id', (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.sendStatus(400);
+  const info = db
+    .prepare('UPDATE categories SET name = ? WHERE id = ? AND user_id = ?')
+    .run(name, req.params.id, req.user.id);
+  if (info.changes === 0) return res.sendStatus(404);
+  res.sendStatus(204);
+});
+
 // ---------- Tasks ----------
 
 app.get('/api/lists/:id/tasks', (req, res) => {
