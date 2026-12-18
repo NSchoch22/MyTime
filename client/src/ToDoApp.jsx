@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import './App.css';
+import Calendar, { categoryColor } from './Calendar.jsx';
 
 const API = 'http://localhost:3001/api';
 
@@ -123,6 +124,14 @@ export default function TodoApp({ user, onLogout }) {
       body: JSON.stringify({ category_id: value ? Number(value) : null }),
     });
     loadLists();
+  }
+
+  function openList(listId) {
+    const list = lists.find((l) => l.id === listId);
+    if (list && list.category_id) {
+      setCollapsed((c) => ({ ...c, [list.category_id]: false }));
+    }
+    setActiveListId(listId);
   }
 
   async function addList(e) {
@@ -315,6 +324,10 @@ export default function TodoApp({ user, onLogout }) {
                       aria-expanded={!isCollapsed}
                     >
                       <span>{isCollapsed ? '▸' : '▾'}</span>
+                      <span
+                        className="swatch"
+                        style={{ background: categoryColor(cat.id) }}
+                      />
                       <span onDoubleClick={() => startCategoryEdit(cat)}>{cat.name}</span>
                       <span className="count">{catLists.length}</span>
                     </button>
@@ -380,164 +393,175 @@ export default function TodoApp({ user, onLogout }) {
           <button onClick={onLogout}>Log out</button>
         </div>
       </aside>
-
-      <main className="main">
-        {!activeList ? (
-          <p className="empty">Name a list in the sidebar to start your first one.</p>
-        ) : (
-          <>
-            <div className="main-header">
-              <h1>{activeList.name}</h1>
-              <div className="header-actions">
-                <select
-                  className="category-select"
-                  value={activeList.category_id || ''}
-                  onChange={(e) => moveList(e.target.value)}
-                  aria-label="Category"
-                >
-                  <option value="">No category</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <button onClick={clearCompleted} disabled={doneCount === 0}>
-                  Clear completed
-                </button>
-                <button onClick={resetList} disabled={doneCount === 0}>
-                  Reset list
-                </button>
-                <button onClick={deleteList} className="danger">Delete list</button>
-              </div>
-            </div>
-            <p className="progress">
-              {doneCount} of {tasks.length} done
-            </p>
-            <div className="progress-bar" aria-hidden="true">
-              <div
-                className="progress-fill"
-                style={{
-                  width: `${tasks.length ? (doneCount / tasks.length) * 100 : 0}%`,
-                }}
-              />
-            </div>
-
-            <div className="filters">
-              {[
-                ['all', 'All'],
-                ['active', 'Active'],
-                ['done', 'Done'],
-              ].map(([value, label]) => (
-                <button
-                  key={value}
-                  className={filter === value ? 'filter-btn active' : 'filter-btn'}
-                  onClick={() => setFilter(value)}
-                >
-                  {label}
-                </button>
-
-              ))}
-              <select
-                className="sort-select"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                aria-label="Sort tasks"
-              >
-                <option value="added">Sort: order added</option>
-                <option value="priority">Sort: priority</option>
-                <option value="due">Sort: due date</option>
-              </select>
-            </div>
-
-            <form onSubmit={addTask} className="inline-form">
-              <input
-                value={newTaskText}
-                onChange={(e) => setNewTaskText(e.target.value)}
-                placeholder="Add a task"
-              />
-              <input
-                type="date"
-                value={newTaskDue}
-                onChange={(e) => setNewTaskDue(e.target.value)}
-              />
-              <select
-                value={newTaskPriority}
-                onChange={(e) => setNewTaskPriority(Number(e.target.value))}
-                aria-label="Priority"
-              >
-                {PRIORITIES.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <button type="submit">Add</button>
-            </form>
-
-            <ul className="tasks">
-              {visibleTasks.map((task) => (
-                <li
-                  key={task.id}
-                  className={`p-${task.priority} ${task.is_done ? 'done' : ''} ${isOverdue(task) ? 'overdue' : ''
-                    }`}
-                >
-                  {editingId === task.id ? (
-                    <input
-                      className="edit-input"
-                      autoFocus
-                      value={editText}
-                      onChange={(e) => setEditText(e.target.value)}
-                      onBlur={saveEdit}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') saveEdit();
-                        if (e.key === 'Escape') cancelEdit();
-                      }}
-                    />
-                  ) : (
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={!!task.is_done}
-                        onChange={() => toggleTask(task)}
-                      />
-                      <span onDoubleClick={() => startEdit(task)}>{task.text}</span>
-                    </label>
-                  )}
+      <div className="workspace">
+        <main className="main">
+          {!activeList ? (
+            <p className="empty">Name a list in the sidebar to start your first one.</p>
+          ) : (
+            <>
+              <div className="main-header">
+                <h1>{activeList.name}</h1>
+                <div className="header-actions">
                   <select
-                    className="priority-select"
-                    value={task.priority}
-                    onChange={(e) => updatePriority(task, e.target.value)}
-                    aria-label="Priority"
+                    className="category-select"
+                    value={activeList.category_id || ''}
+                    onChange={(e) => moveList(e.target.value)}
+                    aria-label="Category"
                   >
-                    {PRIORITIES.map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
+                    <option value="">No category</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
                       </option>
                     ))}
                   </select>
-                  <input
-                    type="date"
-                    className="due-input"
-                    value={task.due_date || ''}
-                    onChange={(e) => updateDue(task, e.target.value)}
-                    aria-label="Due date"
-                  />
-                  <button onClick={() => deleteTask(task.id)} aria-label="Delete task">
-                    ✕
+                  <button onClick={clearCompleted} disabled={doneCount === 0}>
+                    Clear completed
                   </button>
-                </li>
-              ))}
-              {tasks.length > 0 && visibleTasks.length === 0 && (
-                <p className="empty">No {filter} tasks.</p>
-              )}
-              {tasks.length === 0 && (
-                <p className="empty">Nothing here yet. Add your first task above.</p>
-              )}
-            </ul>
-          </>
-        )}
-      </main>
+                  <button onClick={resetList} disabled={doneCount === 0}>
+                    Reset list
+                  </button>
+                  <button onClick={deleteList} className="danger">Delete list</button>
+                </div>
+              </div>
+              <p className="progress">
+                {doneCount} of {tasks.length} done
+              </p>
+              <div className="progress-bar" aria-hidden="true">
+                <div
+                  className="progress-fill"
+                  style={{
+                    width: `${tasks.length ? (doneCount / tasks.length) * 100 : 0}%`,
+                  }}
+                />
+              </div>
+
+              <div className="filters">
+                {[
+                  ['all', 'All'],
+                  ['active', 'Active'],
+                  ['done', 'Done'],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    className={filter === value ? 'filter-btn active' : 'filter-btn'}
+                    onClick={() => setFilter(value)}
+                  >
+                    {label}
+                  </button>
+
+                ))}
+                <select
+                  className="sort-select"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  aria-label="Sort tasks"
+                >
+                  <option value="added">Sort: order added</option>
+                  <option value="priority">Sort: priority</option>
+                  <option value="due">Sort: due date</option>
+                </select>
+              </div>
+
+              <form onSubmit={addTask} className="inline-form">
+                <input
+                  value={newTaskText}
+                  onChange={(e) => setNewTaskText(e.target.value)}
+                  placeholder="Add a task"
+                />
+                <input
+                  type="date"
+                  value={newTaskDue}
+                  onChange={(e) => setNewTaskDue(e.target.value)}
+                />
+                <select
+                  value={newTaskPriority}
+                  onChange={(e) => setNewTaskPriority(Number(e.target.value))}
+                  aria-label="Priority"
+                >
+                  {PRIORITIES.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <button type="submit">Add</button>
+              </form>
+
+              <ul className="tasks">
+                {visibleTasks.map((task) => (
+                  <li
+                    key={task.id}
+                    className={`p-${task.priority} ${task.is_done ? 'done' : ''} ${isOverdue(task) ? 'overdue' : ''
+                      }`}
+                  >
+                    {editingId === task.id ? (
+                      <input
+                        className="edit-input"
+                        autoFocus
+                        value={editText}
+                        onChange={(e) => setEditText(e.target.value)}
+                        onBlur={saveEdit}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') saveEdit();
+                          if (e.key === 'Escape') cancelEdit();
+                        }}
+                      />
+                    ) : (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={!!task.is_done}
+                          onChange={() => toggleTask(task)}
+                        />
+                        <span onDoubleClick={() => startEdit(task)}>{task.text}</span>
+                      </label>
+                    )}
+                    <select
+                      className="priority-select"
+                      value={task.priority}
+                      onChange={(e) => updatePriority(task, e.target.value)}
+                      aria-label="Priority"
+                    >
+                      {PRIORITIES.map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="date"
+                      className="due-input"
+                      value={task.due_date || ''}
+                      onChange={(e) => updateDue(task, e.target.value)}
+                      aria-label="Due date"
+                    />
+                    <button onClick={() => deleteTask(task.id)} aria-label="Delete task">
+                      ✕
+                    </button>
+                  </li>
+                ))}
+                {tasks.length > 0 && visibleTasks.length === 0 && (
+                  <p className="empty">No {filter} tasks.</p>
+                )}
+                {tasks.length === 0 && (
+                  <p className="empty">Nothing here yet. Add your first task above.</p>
+                )}
+              </ul>
+            </>
+          )}
+        </main>
+        <div className="calendar-panel">
+          <Calendar
+            apiFetch={apiFetch}
+            apiBase={API}
+            tasks={tasks}
+            lists={lists}
+            onOpenList={openList}
+            onTaskChanged={() => activeListId && loadTasks(activeListId)}
+          />
+        </div>
+      </div>
     </div>
   );
 }

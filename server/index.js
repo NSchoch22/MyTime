@@ -206,4 +206,23 @@ app.delete('/api/tasks/:id', (req, res) => {
   res.sendStatus(204);
 });
 
+app.get('/api/tasks/due', (req, res) => {
+  const { from, to } = req.query;
+  if (!DATE_RE.test(from || '') || !DATE_RE.test(to || '')) {
+    return res.sendStatus(400);
+  }
+  res.json(
+    db.prepare(`
+      SELECT t.id, t.text, t.is_done, t.priority, t.due_date,
+             l.id AS list_id, l.name AS list_name,
+             c.id AS category_id, c.name AS category_name
+      FROM tasks t
+      JOIN lists l ON l.id = t.list_id
+      LEFT JOIN categories c ON c.id = l.category_id
+      WHERE l.user_id = ? AND t.due_date BETWEEN ? AND ?
+      ORDER BY t.due_date, t.is_done, t.priority DESC, t.id
+    `).all(req.user.id, from, to)
+  );
+});
+
 app.listen(3001, () => console.log('API on http://localhost:3001'));
