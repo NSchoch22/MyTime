@@ -16,6 +16,8 @@ A simple project-management-style to-do list. Create lists, add tasks, check the
 - Sort tasks by order added, priority, or due date
 - Sign up, sign in, log out of your account
 - Each account sees only its lists and tasks
+- Group lists into categories (folders) that collapse and expand
+- Move a list between categories, or out of one
 - **Clear completed** removes checked tasks
 - **Reset list** unchecks everything so the list can be reused
 - **Delete list** deletes the entire list and its contents
@@ -124,12 +126,17 @@ Routes under `/api/auth` are public. Every other route requires a logged-in sess
 | POST | `/api/lists/:id/tasks` | Add a task |
 | POST | `/api/lists/:id/reset` | Uncheck every task in a list |
 | DELETE | `/api/lists/:id/completed` | Delete checked tasks in a list |
+| GET | `/api/categories` | Get all categories |
+| POST | `/api/categories` | Create a category |
+| DELETE | `/api/categories/:id` | Delete a category (its lists become uncategorized) |
+| PATCH | `/api/lists/:id` | Move a list to a different category |
 | PATCH | `/api/tasks/:id` | Check/uncheck a task or edit its text |
 | DELETE | `/api/tasks/:id` | Delete a task |
 | POST | `/api/auth/signup` | Create an account and log in |
 | POST | `/api/auth/login` | Log in |
 | POST | `/api/auth/logout` | Log out |
 | GET | `/api/auth/me` | Get the current user |
+
 
 ## Notes
 
@@ -142,5 +149,5 @@ Routes under `/api/auth` are public. Every other route requires a logged-in sess
 - [X] Due dates
 - [X] Task priorities
 - [X] User accounts (sign up, log in, private lists)
-- [ ] Shared lists
+- [X] Categories for lists
 - [ ] Deployment
