@@ -129,6 +129,7 @@ Routes under `/api/auth` are public. Every other route requires a logged-in sess
 | GET | `/api/categories` | Get all categories |
 | POST | `/api/categories` | Create a category |
 | DELETE | `/api/categories/:id` | Delete a category (its lists become uncategorized) |
+| PATCH | `/api/categories/:id` | Rename a category |
 | PATCH | `/api/lists/:id` | Move a list to a different category |
 | PATCH | `/api/tasks/:id` | Check/uncheck a task or edit its text |
 | DELETE | `/api/tasks/:id` | Delete a task |
